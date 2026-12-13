@@ -173,7 +173,7 @@ export type Subagent = {
   lastTool?: string;
   summary?: string;
 };
-export type WorkflowJob = { id: string; cron: string; prompt: string; title?: string; about?: string; last?: JobLast; tally?: { checks: number; runs: number; quiet: number; since: number }; nextRunAt: number; lastRunAt?: number | null; gate?: string; fresh?: boolean; model?: string; connectors?: string[]; lastCheckAt?: number | null; skips?: number; failures?: number; paused?: number | null };
+export type WorkflowJob = { id: string; cron: string; prompt: string; title?: string; about?: string; last?: JobLast; tally?: { checks: number; runs: number; quiet: number; since: number }; nextRunAt: number; tz?: string; lastRunAt?: number | null; gate?: string; fresh?: boolean; model?: string; connectors?: string[]; lastCheckAt?: number | null; skips?: number; failures?: number; paused?: number | null };
 export type FileEntry = { name: string; dir: boolean; size: number };
 export type FileList = { kind: 'dir'; path: string; entries: FileEntry[]; more: boolean };
 export type FileText = { kind: 'file'; path: string; size: number; text: string | null; binary: boolean; tooBig: boolean; mtime: number };
@@ -288,7 +288,7 @@ export type ProviderStatus = {
   caps?: EngineCaps;
   /** Signs in with an account of its own ("ChatGPT", "Google") instead of a key. */
   signIn?: string;
-  /** The address can be set (local servers, custom endpoints). Missing on an older server. */
+  /** The address can be set (local servers, custom endpoints). */
   editableUrl?: boolean;
   ready: boolean;
   status: string;
@@ -312,12 +312,12 @@ export type LoginMethod = { id: string; label: string; kind: 'terminal' | 'key' 
 export type CatalogEntry = { kind: ProviderKind; agent?: string; label: string; hint: string; vendor?: string; docs?: string; installed?: boolean; install?: string; multi: boolean; account?: boolean };
 /** `existing`: the providers already added, without their live status. */
 export type ProviderCatalog = { entries: CatalogEntry[]; existing: ProviderStub[]; admin: boolean; canEdit: boolean; server: boolean; shared: boolean };
-/** The provider signs in with an account of its own (Codex: ChatGPT, Antigravity: Google). Older servers: by kind. */
-export const signsIn = (p: Pick<ProviderStatus, 'kind' | 'signIn'>) => !!p.signIn || p.kind === 'codex' || p.kind === 'antigravity' || p.kind === 'acp';
+/** The provider signs in with an account of its own (Codex: ChatGPT, Antigravity: Google). */
+export const signsIn = (p: Pick<ProviderStatus, 'signIn'>) => !!p.signIn;
 /** The logo of a provider (Logo.tsx): its kind, or for an ACP agent the agent itself, so each looks different. */
 export const logoKey = (p: Pick<ProviderStatus, 'kind' | 'agent'>) => (p.kind === 'acp' && p.agent ? p.agent : p.kind);
-/** The person may change the provider's address. Older servers: by kind. */
-export const urlEditable = (p: Pick<ProviderStatus, 'kind' | 'editableUrl'>) => p.editableUrl ?? !['claude', 'openrouter', 'codex', 'antigravity', 'acp'].includes(p.kind);
+/** The person may change the provider's address. */
+export const urlEditable = (p: Pick<ProviderStatus, 'editableUrl'>) => !!p.editableUrl;
 export type Use = { provider: string; model: string } | null;
 /** `kind: 'remind'`: a reminder the agent suggests (`at`, see remindAtOf in when.ts); `reply` goes to the agent when it is due. */
 /** `GET`/`POST /api/github/app` (server/github.ts `GithubApp`). */
@@ -657,6 +657,14 @@ const rawApi = {
   setUpdateChannel: (channel: UpdateChannel) => call<VersionInfo & { mode: 'mac'; channel: UpdateChannel }>('POST', '/api/update-channel', { channel }),
   // A chat that hangs (a dead connection after sleep or a network change) must end, so the next load can run (#1322).
   events: (id: string) => call<unknown>('GET', `/api/tasks/${id}/events`, undefined, EVENTS_TIMEOUT_MS).then((v) => asList<ChatEvent>(v, 'chat events')),
+  /** Only the chat's end, for loading a chat ahead (web/chattail.ts); `older` > 0: the whole chat is longer. */
+  eventsTail: (id: string, n: number) =>
+    call<unknown>('GET', `/api/tasks/${id}/events?tail=${n}`, undefined, EVENTS_TIMEOUT_MS).then((v) => {
+      // A service from before `tail` sends the whole chat as a list.
+      if (Array.isArray(v)) return { events: asList<ChatEvent>(v, 'chat events'), older: 0 };
+      const o = (v ?? {}) as { events?: unknown; older?: unknown };
+      return { events: asList<ChatEvent>(o.events, 'chat events'), older: typeof o.older === 'number' ? o.older : 0 };
+    }),
   /** Export as Markdown: the server renders the chat (web/exportmd.ts) and this saves it as a .md file. */
   exportMarkdown: async (id: string) => {
     const res = await fetch(`/api/tasks/${encodeURIComponent(id)}/export.md`, { headers: { 'x-taskdesk': '1' } });
@@ -808,8 +816,9 @@ const rawApi = {
   moveJob: (id: string, jobId: string, to: string) => call('POST', `/api/tasks/${id}/move-job`, { jobId, to }),
   nameJob: (id: string, jobId: string, title: string) => call('POST', `/api/tasks/${id}/name-job`, { jobId, title }),
   /** A new time for a scheduled job (the Scheduled page's Edit schedule): a 5-field cron, local time; the same checks as a new job. */
-  // `tz`: the new time is read on this app's wall clock (server/cronzone.ts, #1170), like a reminder's (#949).
-  cronJob: (id: string, jobId: string, cron: string) => call('POST', `/api/tasks/${id}/name-job`, { jobId, cron, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+  // A new time uses this app's wall clock; Undo can restore the old zone (null means follow the person's zone).
+  cronJob: (id: string, jobId: string, cron: string, tz: string | null = Intl.DateTimeFormat().resolvedOptions().timeZone) =>
+    call('POST', `/api/tasks/${id}/name-job`, { jobId, cron, tz }),
   /** A Bot's work list: its one-off items (Backlog, In progress, Done) and its routines with their last run. */
   work: (id: string) => call<{ work: WorkItem[]; routines: { id: string; title: string | null; about: string | null; cron: string; nextRunAt: number | null; lastRunAt: number | null; last: JobLast | null; paused: boolean }[] }>('GET', `/api/tasks/${id}/work`),
   /** Add (no id: title needed), change (id + the fields to change; "" clears note, from, url) or remove (id + remove: true) one work item. */

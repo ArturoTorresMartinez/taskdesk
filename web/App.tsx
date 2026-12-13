@@ -1,6 +1,5 @@
 import { ariaKeys, keyText, modKey } from "./keys.ts";
 import { keyAway } from "./surface.tsx";
-import { DesignGallery } from "./DesignGallery.tsx";
 import { StarPrompt, StarTick } from "./StarPrompt.tsx";
 import { noteSent } from "./star.ts";
 import { KeyHint } from "./KeyHint.tsx";
@@ -19,9 +18,11 @@ import {
 import { Chat, EXPLAIN, PICK_SEND, PICK_TOGGLE, type CardRef } from "./Chat.tsx";
 import { DROP_QUOTE, QUOTE_MSG, QUOTE_SELECTION } from "./quote.ts";
 import { chatLoadError, openChatToLoad, reloadOnReconnect } from "./chatload.ts";
+import { CHAT_TAIL } from "./chattail.ts";
 import { reportError } from "./errors.ts";
 import { OPEN_FIND, fold, hasFolded } from "./find.ts";
 import { hasPr, prQuery } from "./prs.ts";
+import { askArchive, foundInArchive, type ArchiveFound } from "./tasksearch.ts";
 import {
   AccountSwitch,
   TaskModel,
@@ -33,7 +34,6 @@ import {
 import { AddServerDialog, SERVER_PICK_KEY, ServerSwitcher, serverCommands, serverKeyLabel, useServers } from "./ServerSwitch.tsx";
 import { here, setMode } from "./mode.ts";
 import { VOICE_CANCEL, VOICE_RETRY, VOICE_SETTING } from "./Voice.tsx";
-import { VoicePage } from "./VoiceSettings.tsx";
 import { getCaps, has, setCaps, type Caps, type ServerCaps } from "./caps.ts";
 import { canNotify, newInNeedsInput, notifyNew, notifyTeammate } from "./notify.ts";
 import { chime, SOUND_OFF_KEY } from "./sound.ts";
@@ -41,10 +41,10 @@ import { SoundPick } from "./SoundPick.tsx";
 import { agentCommandAllowed, agentTarget, openOnRaise } from "./stayput.ts";
 import { clearShown, ensureWebPush, onWebPushOpen } from "./webpush.ts";
 import { PROJECT_SETTINGS, ProjectPage } from "./ProjectPage.tsx";
+import { type Draft, readWaiting, saveWaiting } from "./newdraft.ts";
 import { NEW_TASK_FOCUS, NewSession, newTaskId, openRepeat, type NewTask } from "./NewSession.tsx";
 import { cancelableVoice, retryableVoice, type Recording } from "./voice.ts";
 import { joinSaid, type Dictated } from "./voicetext.ts";
-import { Onboarding } from "./Onboarding.tsx";
 import { I, RowMark } from "./icons.tsx";
 import { ROW_WORD_TEXT, rowKind, rowMark, rowMarkLabel, rowWord } from "./rowstatus.ts";
 import { BotFace } from "./BotFace.tsx";
@@ -53,8 +53,6 @@ import { splitIssueKey } from "./issuekey.ts";
 import { cronText, Panel, schedTitle } from "./Panel.tsx";
 import { Connectors } from "./Connectors.tsx";
 import { PlacesDialog } from "./Places.tsx";
-import { EnvironmentsPage } from "./EnvironmentsMap.tsx";
-import { MacBrowserDialog, ServerBrowser } from "./Browser.tsx";
 import { LINK_EVENT, PREVIEW_LINK, linkChoice, linksInServerBrowser, localhostIsMac, openLinkAs, previewable, serverBrowserUrl, forgetLinkChoice } from "./links.ts";
 import { LinkChoicePopup } from "./LinkChoice.tsx";
 import { ArtifactPane, DEV_RESTART, ELEMENT_PICK, PREVIEW_FULL, PREVIEW_SHOT } from "./Artifact.tsx";
@@ -67,7 +65,8 @@ import { nowLine, setViewOnly } from "./api.ts";
 import { remindAtOf } from "./when.ts";
 import { archiveKey, botAway, needsYou, needsYouShown, quietAway, viewOf, type View } from "./view.ts";
 import { LinkPicker, taskLinks } from "./LinkPicker.tsx";
-import { TerminalPane, type TermSpec } from "./Terminal.tsx";
+import { TerminalPane } from "./TerminalLazy.tsx";
+import type { TermSpec } from "./Terminal.tsx";
 import { ChangesView, FilesView, openInFiles } from "./SidePane.tsx";
 import { PreviewList } from "./PreviewList.tsx";
 import { OPEN_FILE_EVENT, chatPath, type OpenFileDetail } from "./filetree.ts";
@@ -90,14 +89,10 @@ import { amAdmin, canDo, filterTasks, isMine, nextWho, isMultiplayer, myBot, myI
 import { Avatar } from "./Team.tsx";
 import { AccountRow } from "./AccountRow.tsx";
 import { getLang, langOf, serverText, setLang, t as tr, useLang, type Lang, uiLocale, whenAt } from "./i18n.ts";
-import { ModelsPage } from "./ModelsPage.tsx";
 import { ProviderWizard } from "./ProviderWizard.tsx";
-import { UsagePage } from "./Usage.tsx";
 import { LOAD_MACHINE, LoadPage } from "./Load.tsx";
 import { Logins, SIGNIN_CHANNEL, SIGNIN_POPUP, popupFor } from "./Logins.tsx";
 import { CHROME_BRIDGE_EVENT, MAC_EVENT, MacDialog, PendingComputerNotice, SITE_LOGINS_EVENT, closingText, openMacLog, SiteLoginRequests, MAC_TASKS, USE_MAC, refreshMac, useMac } from "./Mac.tsx";
-import { PairPhone } from "./PairPhone.tsx";
-import { NetworkPage } from "./Network.tsx";
 import { PeoplePage } from "./People.tsx";
 import { BugReport, type ReportOpen } from "./BugReport.tsx";
 import { clientInfo, statusText, takeScreenshot } from "./bugreport.ts";
@@ -112,8 +107,6 @@ import { FEATURES, featureOfSection, featureOn, passwordsEntry, type Feature, ty
 import { WhatsAppPage, waStateText } from "./WhatsApp.tsx";
 import { MessengerPage } from "./Messenger.tsx";
 import { SetupRail, useSetupChecklist } from "./SetupChecklist.tsx";
-import { PasswordsPage } from "./Passwords.tsx";
-import { SecretsPage } from "./Secrets.tsx";
 import { OPEN_PASSWORDS, OPEN_SECRET } from "./secretlink.tsx";
 import { GithubSettings } from "./GithubSettings.tsx";
 import { ImportComputer } from "./ImportComputer.tsx";
@@ -124,7 +117,6 @@ import { NEW_TODO, TODOS_EVENT, YourTodos } from "./Todos.tsx";
 import { DONE_WINDOWS, GROUPINGS, ORDER_FIELDS, WHO } from "./issues.ts";
 import { FolderPick, SideSort } from "./SideSort.tsx";
 import { SessionMenu } from "./SessionMenu.tsx";
-import { ImportSessions } from "./ImportSessions.tsx";
 import { boldRow, isUnread } from "./unread.ts";
 import { DEFAULT_SIDEBAR, NO_FOLDER, addFolder, moveToFolder, sectionize, sidebarEntries, sidebarOf, updateProject } from "./sidesort.ts";
 import { IssuesPage, TODOS_DISPLAY, TODOS_GROUP, TODOS_ORDER, TODOS_WHO } from "./Issues.tsx";
@@ -142,7 +134,7 @@ import { withFace } from "./botface.ts";
 import { WORK_EVENT, type WorkEvent, type WorkTab } from "./WorkList.tsx";
 import { BotSettings, BotsBoard, BotsSide, BotTiles, companiesOf, unitsOf, TEMPLATES, type BotTemplate } from "./Bots.tsx";
 import { archivedBots, botsBehind } from "./botlist.ts";
-import { HireBot, type BuildExtra } from "./HireBot.tsx";
+import type { BuildExtra } from "./HireBot.tsx";
 import { Badge, Button, CloseX, Dot, Empty, IconButton, Segmented, SkeletonRows, Kbd } from "./ui.tsx";
 import { Input } from "./components/ui/input.tsx";
 import { builderPrompt } from "./botdir.ts";
@@ -151,11 +143,8 @@ import { parseRoute, routeHash, sameRoute, type Route } from "./route.ts";
 import { catalogEntries, hitWhere, searchSettings, settingsRows } from "./settingssearch.ts";
 import { PRIVACY_URL, webSettingsSections } from "./settingstree.ts";
 import { BrowserNotify, WebPushRow, LinkWhere, NameField, ProfilePictureField, Settings, SetAdvanced, SetGroup, SetRow, SetSwitch, SetTitle, SubpageRow, type SettingsId, type SettingsSection } from "./Settings.tsx";
-import { WebhooksPane } from "./Webhooks.tsx";
 import { appendStream, clearStream } from "./streamstore.ts";
-import { AgentBrowserPage, BrowserSitesPage } from "./AgentBrowser.tsx";
 import { watchDictationEdits } from "./dictlearn.ts";
-import { MemoryPage } from "./Memory.tsx";
 import { history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
 import { SideHide } from "./SideHide.tsx";
 import { readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, type SideRow } from "./sidehide.ts";
@@ -215,6 +204,27 @@ import { desktopReporter, deviceId, deviceRows, type SeenDevice } from "./device
 import { clientOs, computerName } from "./device.ts";
 import { isTyping, inOverlay } from "./typing.ts";
 import { badgeClass } from "./ui/classes.ts";
+import { lazyPage } from "./lazypage.tsx";
+
+// Opened on demand (web/lazypage.tsx): not part of the start bundle.
+const DesignGallery = lazyPage(() => import("./DesignGallery.tsx").then((m) => m.DesignGallery));
+const VoicePage = lazyPage(() => import("./VoiceSettings.tsx").then((m) => m.VoicePage));
+const Onboarding = lazyPage(() => import("./Onboarding.tsx").then((m) => m.Onboarding));
+const EnvironmentsPage = lazyPage(() => import("./EnvironmentsMap.tsx").then((m) => m.EnvironmentsPage));
+const ModelsPage = lazyPage(() => import("./ModelsPage.tsx").then((m) => m.ModelsPage));
+const UsagePage = lazyPage(() => import("./Usage.tsx").then((m) => m.UsagePage));
+const PairPhone = lazyPage(() => import("./PairPhone.tsx").then((m) => m.PairPhone));
+const NetworkPage = lazyPage(() => import("./Network.tsx").then((m) => m.NetworkPage));
+const PasswordsPage = lazyPage(() => import("./Passwords.tsx").then((m) => m.PasswordsPage));
+const SecretsPage = lazyPage(() => import("./Secrets.tsx").then((m) => m.SecretsPage));
+const ImportSessions = lazyPage(() => import("./ImportSessions.tsx").then((m) => m.ImportSessions));
+const WebhooksPane = lazyPage(() => import("./Webhooks.tsx").then((m) => m.WebhooksPane));
+const MemoryPage = lazyPage(() => import("./Memory.tsx").then((m) => m.MemoryPage));
+const MacBrowserDialog = lazyPage(() => import("./Browser.tsx").then((m) => m.MacBrowserDialog));
+const ServerBrowser = lazyPage(() => import("./Browser.tsx").then((m) => m.ServerBrowser));
+const AgentBrowserPage = lazyPage(() => import("./AgentBrowser.tsx").then((m) => m.AgentBrowserPage));
+const BrowserSitesPage = lazyPage(() => import("./AgentBrowser.tsx").then((m) => m.BrowserSitesPage));
+const HireBot = lazyPage(() => import("./HireBot.tsx").then((m) => m.HireBot));
 
 /** The service says my settings changed (a `settings` message over the WebSocket): read them again. */
 const SETTINGS_EVENT = "taskdesk:settings";
@@ -411,14 +421,17 @@ export function App() {
   const switchTabRef = useRef<(v: View) => void>(() => {});
   selectedRef.current = selected;
   // Loads of chat events: at most two at a time, the open task jumps the queue.
-  const evLoads = useRef({ queue: [] as string[], busy: new Set<string>(), running: 0, tries: new Map<string, number>() });
+  const evLoads = useRef({ queue: [] as string[], busy: new Set<string>(), running: 0, tries: new Map<string, number>(), ahead: new Set<string>() });
+  // Chats loaded ahead with only their end (web/chattail.ts): the whole chat loads when the task opens.
+  const partialRef = useRef(new Set<string>());
   // Chats whose load failed and that have nothing to show yet: the chat shows the error with Try again instead of
   // endless placeholders (#1322).
   const [evErrors, setEvErrors] = useState<Record<string, string>>({});
   const evErrorsRef = useRef(evErrors);
   evErrorsRef.current = evErrors;
-  const loadEvents = useCallback((id: string, first = false, again = false) => {
+  const loadEvents = useCallback((id: string, first = false, again = false, ahead = false) => {
     const q = evLoads.current;
+    if (!ahead) q.ahead.delete(id);
     if (q.busy.has(id)) {
       // Already waiting: the open task moves to the front.
       const at = q.queue.indexOf(id);
@@ -427,6 +440,7 @@ export function App() {
     }
     if (!again && eventsRef.current[id]) return;
     q.busy.add(id);
+    if (ahead) q.ahead.add(id);
     if (first) q.queue.unshift(id);
     else q.queue.push(id);
     const pump = () => {
@@ -434,9 +448,14 @@ export function App() {
         const next = q.queue.shift()!;
         q.running++;
         const before = new Set((eventsRef.current[next] ?? []).map((e) => e.id));
-        api
-          .events(next)
-          .then((evs) => {
+        // Loading ahead takes only the chat's end; the open task (also when it opened while waiting) the whole chat.
+        const ahead = q.ahead.has(next);
+        q.ahead.delete(next);
+        const tail = ahead && next !== selectedRef.current;
+        (tail ? api.eventsTail(next, CHAT_TAIL) : api.events(next).then((events) => ({ events, older: 0 })))
+          .then(({ events: evs, older }) => {
+            if (older > 0) partialRef.current.add(next);
+            else partialRef.current.delete(next);
             setEvents((all) => {
               // Live events that came while this load ran are not in its answer yet: keep them.
               const have = new Set(evs.map((e) => e.id));
@@ -463,11 +482,13 @@ export function App() {
             const n = (q.tries.get(next) ?? 0) + 1;
             if (n > 5) return void q.tries.delete(next);
             q.tries.set(next, n);
-            setTimeout(() => loadEvents(next, next === selectedRef.current, true), 1000 * 2 ** n);
+            setTimeout(() => loadEvents(next, next === selectedRef.current, true, tail), 1000 * 2 ** n);
           })
           .finally(() => {
             q.running--;
             q.busy.delete(next);
+            // Opened while its end loaded: now the whole chat.
+            if (tail && next === selectedRef.current && partialRef.current.has(next)) loadEvents(next, true, true);
             pump();
           });
       }
@@ -481,8 +502,12 @@ export function App() {
   useEffect(() => {
     if (!creating) setNewTaskProject(null);
   }, [creating]);
-  // A new task whose create failed in the background: the composer opens again with the draft and this error.
-  const [createError, setCreateError] = useState<string | null>(null);
+  // A late failure or Undo must not write over the next task's draft.
+  const [waiting, setWaiting] = useState(readWaiting);
+  useEffect(() => saveWaiting(waiting), [waiting]);
+  const takeDraft = useCallback((draft: Draft) => {
+    setWaiting((list) => list.filter((d) => d !== draft));
+  }, []);
   const [help, setHelp] = useState(false);
   // Report a bug (web/BugReport.tsx): open with its picture, taken before the dialog shows.
   const [report, setReport] = useState<ReportOpen | null>(null);
@@ -1544,12 +1569,16 @@ export function App() {
   const startTask = useCallback(
     ({ task: t, text, create, voice, project }: NewTask) => {
       setCreating(false);
-      setCreateError(null);
       setEvents((all) => (all[t.id] ? all : { ...all, [t.id]: [] }));
       setTab("working");
       openOnSelect.current = t.id;
       setSelected(t.id);
       noteSent();
+      const bringBack = (error?: string) => {
+        if (text) setWaiting((list) => [...list, { text, project: project ?? null, error }]);
+        else if (error) flash(error); // Voice only: there are no words to recover.
+        setCreating(true);
+      };
       // Z: the agent stops, the task goes, and its text comes back into New task (Tim, 07.12.2026).
       let made: Promise<unknown> = Promise.resolve();
       record(tr("Started the new task {title}", { title: quote(t.title || text) }), async () => {
@@ -1559,31 +1588,17 @@ export function App() {
         await api.action(t.id, "delete");
         setTasks((l) => l.filter((x) => x.id !== t.id));
         setSelected((s) => (s === t.id ? null : s));
-        if (text.trim()) {
-          try {
-            localStorage.setItem("new-draft", text);
-          } catch {
-            // storage blocked
-          }
-          setCreating(true);
-        }
+        if (text.trim()) bringBack();
       });
       made = sendNow(t.id, text, "continue", undefined, () => addNow(t, create), voice);
       made.catch((e: Error) => {
         // Failed: the task goes, the draft comes back in the composer with the error (no "Not sent" bubble left behind).
         if (e instanceof KeptUnsent) forgetUnsent(t.id);
-        try {
-          localStorage.setItem("new-draft", text);
-        } catch {
-          // storage blocked
-        }
-        setNewTaskProject(project ?? null);
-        setCreateError(e.message);
-        setCreating(true);
+        bringBack(e.message);
       });
       return made;
     },
-    [sendNow, addNow, forgetUnsent],
+    [sendNow, addNow, forgetUnsent, flash],
   );
   // Fork: the new task (chat up to the message, the message in its reply box) shows and opens at once.
   const forkTask = useCallback(
@@ -2248,7 +2263,7 @@ export function App() {
         // Also the open chat and chats whose load failed, which have no events yet (#1322). The open chat only while the
         // task list has it: the first connect comes before the list, whose arrival then loads it (chatload.ts).
         const open = openChatToLoad(selectedRef.current, (id) => tasksRef.current.some((t) => t.id === id));
-        for (const id of reloadOnReconnect(Object.keys(eventsRef.current), open, Object.keys(evErrorsRef.current))) loadEvents(id, id === selectedRef.current, true);
+        for (const id of reloadOnReconnect(Object.keys(eventsRef.current), open, Object.keys(evErrorsRef.current))) loadEvents(id, id === selectedRef.current, true, partialRef.current.has(id));
       };
       ws.onclose = lost;
       ws.onmessage = (e) => {
@@ -2440,11 +2455,14 @@ export function App() {
     };
   }, []);
 
+  // What the service found in the archive for the search box's text (below).
+  const [archiveFound, setArchiveFound] = useState<ArchiveFound>({ q: "", ids: new Set() });
   const byTab = useMemo(() => {
     const q = fold(query.trim()); // a Turkish İ or ı counts as i, as in ⌘F (find.ts)
     const pr = prQuery(query.trim().toLowerCase()); // "#123", "repo#123", a PR link (web/prs.ts)
     const match = (t: Task) =>
       !q ||
+      foundInArchive(t, query, archiveFound) ||
       hasFolded(t.title, q) ||
       hasFolded(t.cwd, q) ||
       hasFolded(t.prompt, q) ||
@@ -2476,7 +2494,7 @@ export function App() {
     out.input = rankFirst(out.input); // smart order (server/rank.ts), quiet
     for (const v of Object.keys(out) as View[]) out[v] = priorityFirst(out[v], now);
     return out;
-  }, [tasks, query, now, who, mp]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tasks, query, archiveFound, now, who, mp]); // eslint-disable-line react-hooks/exhaustive-deps
   // An open Inbox conversation shows its own session's chat on the right (its research, reasoning and your questions).
   const inboxSessionId = inboxThread ? inbox?.threads.find((t) => t.id === inboxThread)?.task : undefined;
   const inboxSession = inboxSessionId ? tasksAll.find((t) => t.id === inboxSessionId) ?? null : null;
@@ -2513,10 +2531,16 @@ export function App() {
   }, [loaded, tab, archiveNext, loadArchive]);
   useEffect(() => {
     const q = query.trim();
-    if (!loaded || tab !== "archived" || !q || archiveNext === null) return;
-    const timer = setTimeout(() => void api.archive(null, q).then((page) => setTasks((live) => mergeSome(live, page.tasks))).catch(() => {}), 250);
-    return () => clearTimeout(timer);
-  }, [loaded, tab, query, archiveNext]);
+    if (!loaded || tab !== "archived" || !q) return;
+    // Also with the whole archive paged in: the pages hold prompts and briefs cut.
+    return askArchive(
+      () => api.archive(null, q),
+      (page) => {
+        setTasks((live) => mergeSome(live, page.tasks));
+        setArchiveFound({ q, ids: new Set(page.tasks.map((t) => t.id)) });
+      },
+    );
+  }, [loaded, tab, query]);
   // The open task in full (the list leaves out its session details: slash commands, connectors, subagents), and a
   // task the list does not have (a link to an archived one) loaded on its own. Once per task and page load.
   // Wait while a newly started task is still being created on the server (no 404 before POST /api/tasks finishes).
@@ -2760,7 +2784,6 @@ export function App() {
   sidebarRef.current = sidebarSort;
   const newProjectTask = (project?: string) => {
     setNewTaskProject(project ?? null);
-    setCreateError(null);
     setCreating(true);
   };
   const saveSidebarRef = useRef<(s: Sidebar) => void>(() => {});
@@ -2923,7 +2946,12 @@ export function App() {
     const i = list.findIndex((t) => t.id === selected);
     if (i >= 0) for (const d of [1, -1, 2, -2]) if (list[i + d]) want.push(list[i + d].id);
     for (const t of list.slice(0, PREFETCH_TOP)) want.push(t.id);
-    for (const id of want) if (!eventsRef.current[id]) loadEvents(id, id === selected || id === task?.id);
+    for (const id of want) {
+      const open = id === selected || id === task?.id;
+      if (!eventsRef.current[id]) loadEvents(id, open, false, !open);
+      // Loaded ahead with only its end: opening it loads the whole chat (the end shows at once meanwhile).
+      else if (open && partialRef.current.has(id)) loadEvents(id, true, true);
+    }
   }, [connected, loaded, selected, task?.id, tasks, list, who]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Git info of the open task: on open, and each time its agent starts or stops.
@@ -7230,7 +7258,7 @@ export function App() {
           <>
           {phone && (
             <header className="phone-new-head">
-              <Button variant="ghost" size="sm" className="phone-back" onClick={() => { setCreating(false); setCreateError(null); }} aria-label={tr("Back to the tasks")}>
+              <Button variant="ghost" size="sm" className="phone-back" onClick={() => setCreating(false)} aria-label={tr("Back to the tasks")}>
                 <I.back />
                 <span>{tr("Tasks")}</span>
               </Button>
@@ -7238,11 +7266,9 @@ export function App() {
             </header>
           )}
           <NewSession
-            onCancel={() => {
-              setCreating(false);
-              setCreateError(null);
-            }}
-            error={createError}
+            onCancel={() => setCreating(false)}
+            waiting={waiting}
+            onTake={takeDraft}
             developer={devOn}
             projects={sidebarSort.projects}
             initialProject={newTaskProject}
