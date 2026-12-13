@@ -216,6 +216,11 @@ test('a yearless February 29 reminder uses the next leap day', () => {
   assert.equal(parseWhen('Feb 30', NOW), null);
 });
 
+test('"next weekend" on a Saturday or Sunday skips the weekend under way', () => {
+  assert.equal(parseWhen('next weekend', new Date(2026, 10, 21, 8).getTime()), d(2026, 11, 28));
+  assert.equal(parseWhen('next weekend', new Date(2026, 10, 22, 8).getTime()), d(2026, 11, 28));
+});
+
 test('times and dates', () => {
   assert.equal(parseWhen('14:00', NOW), d(2026, 11, 20, 14));
   assert.equal(parseWhen('3pm', NOW), d(2026, 11, 20, 15));
